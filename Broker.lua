@@ -29,3 +29,10 @@ local broker = LDB:NewDataObject("QuestieDBTree", {
 })
 
 QDT.broker = broker
+
+-- Show how many quests are in the log. Cheap, and works before the graph exists.
+QDT:OnStateChanged(function()
+    local n = 0
+    for _ in pairs(QDT.player.inLog) do n = n + 1 end
+    broker.text = ("%d in log"):format(n)
+end)

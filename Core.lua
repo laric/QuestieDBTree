@@ -131,6 +131,22 @@ function QDT:DebugBuild()
     end)
 end
 
+--- Print how many quests sit in each status. Debug aid until the window exists.
+function QDT:DebugStatus()
+    if not self.Data.ready then
+        self:Print("Graph not built yet; run /qdt build first.")
+        return
+    end
+    self:RefreshPlayer()
+    self:RefreshQuestState()
+    local c = self:CountStatuses()
+    local p = self.player
+    self:Print(("level %d, race mask %d, class mask %d"):format(p.level, p.raceMask, p.classMask))
+    for status = 1, #c do
+        self:Print(("  %-32s %d"):format(self.STATUS_NAME[status], c[status]))
+    end
+end
+
 function QDT:Toggle()
     -- The tree window arrives in a later milestone.
     local n, err = self:QuestCount()
@@ -159,8 +175,11 @@ SlashCmdList["QUESTIEDBTREE"] = function(msg)
     if msg == "help" then
         QDT:Print("/qdt        - open or close the tree")
         QDT:Print("/qdt build  - rebuild the quest graph and print its size")
+        QDT:Print("/qdt status - count quests by status for this character")
     elseif msg == "build" then
         QDT:DebugBuild()
+    elseif msg == "status" then
+        QDT:DebugStatus()
     else
         QDT:Toggle()
     end
