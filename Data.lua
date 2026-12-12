@@ -392,3 +392,104 @@ function Data:Search(text, limit)
     end
     return results
 end
+
+--------------------------------------------------------------------------------
+-- Quest givers
+--------------------------------------------------------------------------------
+
+local MAX_LOCATIONS = 3 -- zones listed per giver
+local MAX_GIVERS = 4
+
+--- Reduce a spawn table to one representative point per zone, busiest zone first.
+local function pickSpawnZones(spawns)
+    local zones = {}
+    for zoneId, points in pairs(spawns) do
+        if type(points) == "table" then
+            local valid, n, sx, sy = {}, 0, 0, 0
+            for i = 1, #points do
+                local p = points[i]
+                -- {-1,-1} marks a spawn with no map position (instance presence)
+                if type(p) == "table" and type(p[1]) == "number" and type(p[2]) == "number"
+                    and p[1] >= 0 and p[2] >= 0 then
+                    n = n + 1
+                    valid[n] = p
+                    sx, sy = sx + p[1], sy + p[2]
+                end
+            end
+            if n > 0 then
+                -- The real spawn point nearest the middle of the cluster: a bare
+                -- centroid can land off the path a patrolling NPC actually walks.
+                local cx, cy = sx / n, sy / n
+                local best, bestD
+                for i = 1, n do
+                    local p = valid[i]
+                    local dx, dy = p[1] - cx, p[2] - cy
+                    local dist = dx * dx + dy * dy
+                    if not bestD or dist < bestD then bestD, best = dist, p end
+                end
+                zones[#zones + 1] = { zoneId = zoneId, count = n, x = best[1], y = best[2] }
+            end
+        end
+    end
+    table.sort(zones, function(a, b)
+        if a.count ~= b.count then return a.count > b.count end
+        return a.zoneId < b.zoneId
+    end)
+    return zones
+end
+
+Data.PickSpawnZones = pickSpawnZones
+
+--- Who (or what) hands this quest out, and where they are.
+--- Returns a list of { kind, id, name, subName, locations = {{areaId,zone,x,y,count}}, extraZones }.
+function Data:QuestGivers(node)
+    if node.givers then return node.givers end
+
+    local out = {}
+    node.givers = out
+
+    local sb = node.startedBy
+    if type(sb) ~= "table" then return out end
+    local lib = QDT.lib or QDT:GetLib()
+    if not lib then return out end
+
+    local function add(entity, id, kind)
+        if #out >= MAX_GIVERS or type(entity) ~= "table" or type(id) ~= "number" then return end
+        local name = entity.name(id)
+        if not name or name == "" then return end
+
+        local entry = { kind = kind, id = id, name = name, locations = {}, extraZones = 0 }
+        if kind == "npc" then
+            local sub = entity.subName(id)
+            if sub and sub ~= "" then entry.subName = sub end
+        end
+        if kind ~= "item" then -- items have no map position of their own
+            local spawns = entity.spawns(id)
+            if type(spawns) == "table" then
+                local zones = pickSpawnZones(spawns)
+                for i = 1, math.min(#zones, MAX_LOCATIONS) do
+                    local z = zones[i]
+                    entry.locations[i] = {
+                        areaId = z.zoneId, -- kept so the map can be opened here
+                        zone = self:ZoneName(z.zoneId), x = z.x, y = z.y, count = z.count,
+                    }
+                end
+                entry.extraZones = math.max(0, #zones - MAX_LOCATIONS)
+            end
+        end
+        out[#out + 1] = entry
+    end
+
+    local creatures, objects, items = sb[1], sb[2], sb[3]
+    if type(creatures) == "table" then
+        for i = 1, #creatures do add(lib.Npc, creatures[i], "npc") end
+    end
+    if type(objects) == "table" then
+        for i = 1, #objects do add(lib.Object, objects[i], "object") end
+    end
+    if type(items) == "table" then
+        for i = 1, #items do add(lib.Item, items[i], "item") end
+    end
+
+    return out
+end

@@ -186,17 +186,28 @@ function QDT:PrereqsMet(node)
     return true
 end
 
---- Can this character ever pick the quest up (race / class gate)? An unknown
---- race or class never rules a quest out.
-function QDT:IsEligible(node)
+--- Does the quest's race restriction allow this character? An unknown race
+--- never rules a quest out.
+function QDT:RaceEligible(node)
     local p = self.player
     if node.races and node.races > 0 and p.raceMask > 0 then
-        if not HasFlag(node.races, p.raceMask) then return false end
-    end
-    if node.classes and node.classes > 0 and p.classMask > 0 then
-        if not HasFlag(node.classes, p.classMask) then return false end
+        return HasFlag(node.races, p.raceMask)
     end
     return true
+end
+
+--- Likewise for the class restriction.
+function QDT:ClassEligible(node)
+    local p = self.player
+    if node.classes and node.classes > 0 and p.classMask > 0 then
+        return HasFlag(node.classes, p.classMask)
+    end
+    return true
+end
+
+--- Can this character ever pick the quest up (race / class gate)?
+function QDT:IsEligible(node)
+    return self:RaceEligible(node) and self:ClassEligible(node)
 end
 
 --- Why this quest can never be picked up any more, or nil if it still can.

@@ -24,9 +24,130 @@ QDT.EDGE_NAME = {
     [6] = "Locks out",
 }
 
-local DEFAULTS = {
-    dbVersion = 1,
+QDT.EDGE_COLOR = {
+    [1] = { 0.62, 0.62, 0.70 },
+    [2] = { 0.55, 0.70, 0.55 },
+    [3] = { 0.70, 0.58, 0.85 },
+    [4] = { 0.50, 0.50, 0.58 },
+    [5] = { 0.62, 0.62, 0.70 },
+    [6] = { 0.85, 0.35, 0.35 },
 }
+
+-- Layout metrics, in world units (1 world unit == 1 screen pixel at zoom 1.0)
+QDT.M = {
+    NODE_W       = 148,
+    NODE_H       = 44,
+    LAYER_DX     = 208,  -- horizontal pitch between prerequisite layers
+    ROW_DY       = 58,   -- vertical pitch between sibling rows
+    ZONE_PAD     = 80,   -- padding inside a zone block
+    ZONE_HEADER  = 64,   -- room above a zone's contents for its title
+    ZONE_GAP     = 240,  -- gap between zone blocks
+    CLUSTER_GAP  = 64,   -- gap between chains inside a zone
+    -- Room above a section's zones for its heading. The heading is drawn at a
+    -- fixed size on screen, so this is a slice of the canvas width rather than
+    -- an absolute distance (see UI:UpdateZoneLabels).
+    SECTION_HEAD_RATIO = 0.05,
+    SECTION_HEAD_MIN   = 140,
+    SECTION_GAP        = 260, -- gap between the Questing and Skilling sections
+}
+
+-- Zoom levels at which the renderer changes what it draws. Below NODES every
+-- quest is a dot, which keeps "scroll all the way out" affordable.
+QDT.LOD = {
+    LABELS = 0.60, -- >= this: quest titles are legible, so draw them
+    NODES  = 0.30, -- >= this: node plaques instead of dots
+    EDGES  = 0.15, -- >= this: connector lines
+}
+
+-- Zooming out stops once the whole tree fits the viewport. MIN_ZOOM is only a
+-- hard floor for before the layout size is known.
+QDT.MIN_ZOOM, QDT.MAX_ZOOM = 0.008, 1.60
+QDT.FIT_MARGIN = 0.97 -- breathing room left around the tree at full zoom-out
+
+local function maxPlayerLevel()
+    local f = _G.GetMaxLevelForLatestExpansion
+    return (f and f()) or 90
+end
+
+QDT.MaxLevel = maxPlayerLevel()
+
+local DEFAULTS = {
+    filterRace       = true,  -- only quests my race can pick up
+    filterClass      = true,  -- only quests my class can pick up
+    hideCompleted    = false,
+    hideDaily        = false,
+    showBreadcrumbs  = true,
+    showExclusive    = true,  -- draw "these choices lock each other out" links
+    minLevel         = 1,
+    maxLevel         = QDT.MaxLevel,
+    zoneFilter       = 0,     -- 0 == all zones
+    trackerCollapsed = true,  -- left-hand quest log panel starts out of the way
+    zoom             = 0.5,
+    windowWidth      = 1180,
+    windowHeight     = 760,
+}
+
+local DB_VERSION = 1
+
+function QDT:InitDB()
+    _G.QuestieDBTreeDB = _G.QuestieDBTreeDB or {}
+    local db = _G.QuestieDBTreeDB
+    db.dbVersion = DB_VERSION
+
+    for k, v in pairs(DEFAULTS) do
+        if db[k] == nil then db[k] = v end
+    end
+
+    -- Not in DEFAULTS: a table there would be shared by reference and the
+    -- player's choices would end up written back into the defaults.
+    db.statusColors = db.statusColors or {}
+
+    self.db = db
+    self:ApplyStatusColors()
+end
+
+--------------------------------------------------------------------------------
+-- Status colours
+--------------------------------------------------------------------------------
+
+--- Rebuild the live colour table from the defaults plus any saved overrides.
+function QDT:ApplyStatusColors()
+    local saved = self.db and self.db.statusColors
+    for status, base in pairs(self.STATUS_COLOR_DEFAULT) do
+        local live = self.STATUS_COLOR[status]
+        local override = saved and saved[status]
+        if type(override) == "table" and #override >= 3 then
+            live[1], live[2], live[3] = override[1], override[2], override[3]
+        else
+            live[1], live[2], live[3] = base[1], base[2], base[3]
+        end
+    end
+end
+
+function QDT:SetStatusColor(status, r, g, b)
+    if not self.STATUS_COLOR_DEFAULT[status] or not self.db then return end
+    self.db.statusColors[status] = { r, g, b }
+    self:ApplyStatusColors()
+end
+
+function QDT:ResetStatusColor(status)
+    if not self.db then return end
+    self.db.statusColors[status] = nil
+    self:ApplyStatusColors()
+end
+
+--------------------------------------------------------------------------------
+-- Small shared helpers
+--------------------------------------------------------------------------------
+
+function QDT.Truncate(text, maxLen)
+    if #text <= maxLen then return text end
+    return text:sub(1, maxLen - 3) .. "..."
+end
+
+function QDT.QuestLink(id, name, level)
+    return ("|cffffff00|Hquest:%d:%d|h[%s]|h|r"):format(id, level or 0, name or ("Quest " .. id))
+end
 
 --------------------------------------------------------------------------------
 -- Cooperative task runner
@@ -75,14 +196,6 @@ function QDT:RunTask(fn, onProgress, onDone, onError)
     queue[#queue + 1] = job
     runner:Show()
     return job
-end
-
-local function applyDefaults(db, defaults)
-    for k, v in pairs(defaults) do
-        if db[k] == nil then
-            db[k] = v
-        end
-    end
 end
 
 function QDT:Print(...)
@@ -148,22 +261,18 @@ function QDT:DebugStatus()
 end
 
 function QDT:Toggle()
-    -- The tree window arrives in a later milestone.
-    local n, err = self:QuestCount()
-    if n then
-        self:Print(("QuestieDB ready, %d quests known. The tree window is not built yet."):format(n))
-    else
-        self:Print(err)
+    if not self.UI then
+        self:Print("The tree window is not loaded.")
+        return
     end
+    self.UI:Toggle()
 end
 
 local frame = CreateFrame("Frame")
 frame:RegisterEvent("ADDON_LOADED")
 frame:SetScript("OnEvent", function(_, event, name)
     if event == "ADDON_LOADED" and name == ADDON_NAME then
-        _G.QuestieDBTreeDB = _G.QuestieDBTreeDB or {}
-        applyDefaults(_G.QuestieDBTreeDB, DEFAULTS)
-        QDT.db = _G.QuestieDBTreeDB
+        QDT:InitDB()
         frame:UnregisterEvent("ADDON_LOADED")
     end
 end)
@@ -171,15 +280,24 @@ end)
 SLASH_QUESTIEDBTREE1 = "/qdt"
 SLASH_QUESTIEDBTREE2 = "/questietree"
 SlashCmdList["QUESTIEDBTREE"] = function(msg)
-    msg = (msg or ""):lower():match("^%s*(.-)%s*$")
+    -- Keep the original case: it is shown back and put in the search box.
+    local raw = (msg or ""):match("^%s*(.-)%s*$")
+    msg = raw:lower()
     if msg == "help" then
-        QDT:Print("/qdt        - open or close the tree")
+        QDT:Print("/qdt              - open or close the tree")
+        QDT:Print("/qdt <name or id> - open it and jump to that quest")
+        QDT:Print("/qdt rebuild      - discard the cached graph")
         QDT:Print("/qdt build  - rebuild the quest graph and print its size")
         QDT:Print("/qdt status - count quests by status for this character")
     elseif msg == "build" then
         QDT:DebugBuild()
     elseif msg == "status" then
         QDT:DebugStatus()
+    elseif msg == "rebuild" or msg == "reload" then
+        QDT.Data:Invalidate()
+        QDT:Print("Quest graph cleared; it will rebuild on next open.")
+    elseif raw ~= "" and QDT.UI then
+        QDT.UI:OpenAndFind(raw)
     else
         QDT:Toggle()
     end
