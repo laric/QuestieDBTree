@@ -14,6 +14,8 @@ local broker = LDB:NewDataObject("QuestieDBTree", {
     OnClick = function(_, button)
         if button == "LeftButton" then
             QDT:Toggle()
+        elseif button == "RightButton" and QDT.UI and QDT.UI.Select then
+            QDT.UI:Select(nil) -- clear the traced chain
         end
     end,
     OnTooltipShow = function(tooltip)
@@ -25,6 +27,7 @@ local broker = LDB:NewDataObject("QuestieDBTree", {
             tooltip:AddLine("QuestieDB unavailable", 1, 0.3, 0.3)
         end
         tooltip:AddLine("|cffffff00Left-click|r to open the tree", 0.8, 0.8, 0.8)
+        tooltip:AddLine("|cffffff00Right-click|r to clear the traced chain", 0.8, 0.8, 0.8)
     end,
 })
 
