@@ -39,6 +39,30 @@ load("Core.lua", ns2)
 check(ns2:QuestCount() == 3, "counts quests from QuestieDB")
 check(askedContract == 6 and askedName == "QuestieDBTree", "requests contract 6 as QuestieDBTree")
 
+-- 2b. Defaults match the chosen filter set, and old saves are migrated once
+local ns3 = {}
+load("Core.lua", ns3)
+load("State.lua", ns3)
+_G.QuestieDBTreeDB = nil
+ns3:InitDB()
+local d = ns3.db
+check(d.filterRace and d.filterClass, "race and class filters default on")
+check(not d.hideCompleted and not d.hideDaily, "completed and daily default shown")
+check(not d.showBreadcrumbs and not d.showExclusive, "breadcrumbs and exclusive links default off")
+check(d.minLevel == 1 and d.maxLevel == ns3.MaxLevel, "level range defaults to 1..max")
+check(d.startInCurrentZone and d.zoneFilter == 0, "starts in the current zone by default")
+
+_G.QuestieDBTreeDB = { dbVersion = 1, showBreadcrumbs = true, showExclusive = true,
+    hideCompleted = true, maxLevel = 30, zoom = 0.9 }
+ns3:InitDB()
+d = ns3.db
+check(not d.showBreadcrumbs and not d.showExclusive and not d.hideCompleted and d.maxLevel == ns3.MaxLevel,
+    "old saves have their filters reset to the new defaults")
+check(d.zoom == 0.9, "non-filter settings survive the migration")
+d.showBreadcrumbs = true
+ns3:InitDB()
+check(ns3.db.showBreadcrumbs == true, "later choices are left alone once migrated")
+
 -- 3. Slash command prints without error
 SlashCmdList["QUESTIEDBTREE"]("")
 check(#printed > 0, "slash command prints something")

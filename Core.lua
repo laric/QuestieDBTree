@@ -76,8 +76,8 @@ local DEFAULTS = {
     filterClass      = true,  -- only quests my class can pick up
     hideCompleted    = false,
     hideDaily        = false,
-    showBreadcrumbs  = true,
-    showExclusive    = true,  -- draw "these choices lock each other out" links
+    showBreadcrumbs  = false, -- optional lead-in quests clutter the chains
+    showExclusive    = false, -- red "these choices lock each other out" links
     minLevel         = 1,
     maxLevel         = QDT.MaxLevel,
     zoneFilter       = 0,     -- 0 == all zones
@@ -88,11 +88,23 @@ local DEFAULTS = {
     windowHeight     = 760,
 }
 
-local DB_VERSION = 1
+local DB_VERSION = 2
+
+-- The settings that make up the "what do I see" filter set.
+local FILTER_KEYS = {
+    "filterRace", "filterClass", "hideCompleted", "hideDaily",
+    "showBreadcrumbs", "showExclusive", "minLevel", "maxLevel",
+}
 
 function QDT:InitDB()
     _G.QuestieDBTreeDB = _G.QuestieDBTreeDB or {}
     local db = _G.QuestieDBTreeDB
+    -- Version 2 changed the filter defaults (breadcrumbs and exclusive links
+    -- off). Reset the filters once so saved settings match; after the stamp,
+    -- whatever the player chooses is left alone.
+    if (db.dbVersion or 1) < 2 then
+        for _, key in ipairs(FILTER_KEYS) do db[key] = nil end
+    end
     db.dbVersion = DB_VERSION
 
     for k, v in pairs(DEFAULTS) do
