@@ -351,6 +351,29 @@ function Data:Connected(questId, out)
     return out
 end
 
+--- The zone the player is standing in, as a zoneOrSort id that has quests in
+--- the graph, or nil if it cannot be worked out. Tries the map id first (exact),
+--- then falls back to matching the zone's name.
+function Data:CurrentZoneId()
+    if C_Map and C_Map.GetBestMapForUnit and QDT.Map then
+        local uiMapId = C_Map.GetBestMapForUnit("player")
+        local areaId = uiMapId and QDT.Map:AreaId(uiMapId)
+        if areaId and self.zones[areaId] then return areaId end
+    end
+
+    local name = (GetRealZoneText and GetRealZoneText()) or (GetZoneText and GetZoneText())
+    if name and name ~= "" then
+        local best
+        for id, z in pairs(self.zones) do
+            if id > 0 and z.name == name and (not best or z.count > self.zones[best].count) then
+                best = id
+            end
+        end
+        return best
+    end
+    return nil
+end
+
 --- Substring / id search across quest names, best match first: an exact name,
 --- then names starting with the text, then names containing it anywhere.
 --- Returns a list of quest ids.

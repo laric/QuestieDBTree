@@ -394,10 +394,10 @@ function Panel:BuildSidebar()
     y = y - 20
 
     self.checks = {}
-    local function addCheck(text, key, tip)
+    local function addCheck(text, key, tip, noRebuild)
         local cb = checkbox(sb, text, function() return QDT.db[key] end, function(v)
             QDT.db[key] = v
-            rebuild()
+            if not noRebuild then rebuild() end
         end)
         cb:SetPoint("TOPLEFT", 10, y)
         if tip then
@@ -427,6 +427,9 @@ function Panel:BuildSidebar()
         "Optional lead-in quests that point at a chain.")
     addCheck("Show exclusive links", "showExclusive",
         "Red links between quests that lock each other out.")
+    addCheck("Open on my current zone", "startInCurrentZone",
+        "When the window first opens in a session, show only the zone you are in. "
+        .. "Pick All zones in the zone list to see everything.", true)
 
     y = y - 6
 

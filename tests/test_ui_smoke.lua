@@ -76,6 +76,7 @@ _G.GetCursorPosition = function() return 200, 150 end
 _G.GetTime = function() return 0 end
 _G.C_Timer = { After = function(_, fn) end }
 _G.C_Map = { GetAreaInfo = function(id) return "Area " .. id end }
+_G.GetRealZoneText = function() return "Area 12" end
 _G.ShowUIPanel = function(f) f.__shown = true end
 _G.IsShiftKeyDown = function() return false end
 _G.IsControlKeyDown = function() return false end
@@ -170,7 +171,10 @@ check(UI and Panel and ns.Layout and ns.Map and ns.broker, "all modules register
 
 try("UI:Create", UI.Create, UI)
 check(UI.frame ~= nil, "window frame created")
+check(ns.db.zoneFilter == 0, "starts unfiltered before the first open")
 try("UI:Show builds and draws", UI.Show, UI)
+check(ns.db.zoneFilter == 12, "first open filters to the current zone (got " .. tostring(ns.db.zoneFilter) .. ")")
+check(ns.Layout.visible[1] and not ns.Layout.visible[30], "only the current zone's quests are laid out")
 check(ns.Data.ready and ns.Layout.ready, "graph and layout built through the window")
 check(UI.frame.__shown, "window is shown")
 
@@ -193,6 +197,11 @@ try("RefreshLegend", Panel.RefreshLegend, Panel)
 try("OpenColorPicker", Panel.OpenColorPicker, Panel, ns.STATUS.AVAILABLE)
 try("CenterOn", UI.CenterOn, UI, 3, 0.7)
 try("OpenAndFind", UI.OpenAndFind, UI, "Alch")
+-- The choice sticks: later opens leave the player's filter alone
+ns.db.zoneFilter = 0
+try("UI:Hide", UI.Hide, UI)
+try("UI:Show again", UI.Show, UI)
+check(ns.db.zoneFilter == 0, "a later open does not re-apply the current zone")
 try("UI:Hide", UI.Hide, UI)
 try("UI:Toggle", UI.Toggle, UI)
 

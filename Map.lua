@@ -33,6 +33,23 @@ local function areaTable()
     return nil
 end
 
+local reverse -- [uiMapId] = areaId, built on first use
+
+--- The reverse of UiMapId: which AreaTable id does a UiMapID correspond to?
+function Map:AreaId(uiMapId)
+    if not uiMapId then return nil end
+    if not reverse then
+        local tbl = areaTable()
+        if not tbl then return nil end -- try again later; QuestieDB may not be ready
+        reverse = {}
+        for areaId, mapId in pairs(tbl) do
+            if type(mapId) == "table" then mapId = mapId[1] end
+            if type(mapId) == "number" and reverse[mapId] == nil then reverse[mapId] = areaId end
+        end
+    end
+    return reverse[uiMapId]
+end
+
 function Map:UiMapId(areaId)
     if not areaId or areaId <= 0 then return nil end
     local tbl = areaTable()

@@ -1220,6 +1220,15 @@ function UI:Ensure()
         return
     end
 
+    -- First open of the session: start on the zone the player is standing in.
+    if not self.zoneDefaulted then
+        self.zoneDefaulted = true
+        if QDT.db.startInCurrentZone then
+            local zoneId = QDT.Data:CurrentZoneId()
+            if zoneId then QDT.db.zoneFilter = zoneId end
+        end
+    end
+
     if not QDT.Layout:IsCurrent() then
         self:ShowProgress(0.55, "Building the tree")
         QDT.Layout:Build(

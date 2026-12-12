@@ -81,6 +81,7 @@ local DEFAULTS = {
     minLevel         = 1,
     maxLevel         = QDT.MaxLevel,
     zoneFilter       = 0,     -- 0 == all zones
+    startInCurrentZone = true, -- first open of a session filters to where you are
     trackerCollapsed = true,  -- left-hand quest log panel starts out of the way
     zoom             = 0.5,
     windowWidth      = 1180,

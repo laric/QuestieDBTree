@@ -117,6 +117,21 @@ check(Data:ZoneName(0) == "Unsorted", "zone 0 is Unsorted")
 local zl = Data:ZoneList()
 check(#zl == 3 and zl[1].name <= zl[2].name, "zone list sorted by name")
 
+-- Current zone: by map id when QuestieDB can translate it, else by zone name
+ns.Map = { AreaId = function(_, uiMapId) return ({ [37] = 12, [999] = 4242 })[uiMapId] end }
+_G.C_Map.GetBestMapForUnit = function() return 37 end
+check(Data:CurrentZoneId() == 12, "current zone found through the map id")
+_G.C_Map.GetBestMapForUnit = function() return 999 end -- area with no quests in the graph
+_G.GetRealZoneText = function() return "Elwynn Forest" end
+check(Data:CurrentZoneId() == 12, "falls back to the zone name when the map id has no quests")
+_G.C_Map.GetBestMapForUnit = nil
+check(Data:CurrentZoneId() == 12, "name match works without the map API")
+_G.GetRealZoneText = function() return "Atlantis" end
+check(Data:CurrentZoneId() == nil, "unknown zone gives nil")
+_G.GetRealZoneText = function() return "" end
+check(Data:CurrentZoneId() == nil, "blank zone gives nil")
+ns.Map = nil
+
 -- Invalidate
 Data:Invalidate()
 check(not Data.ready and Data.count == 0 and next(Data.nodes) == nil, "invalidate clears the graph")
