@@ -1,0 +1,37 @@
+name: Package and release
+
+# Runs when a tag is pushed, not on every push to the main branch.
+on:
+  push:
+    tags:
+      - '**'
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+
+    # Secrets the packager reads. Any that are missing are skipped, so the
+    # GitHub release still works before the CurseForge / WoWInterface / Wago
+    # project ids and tokens have been set up.
+    env:
+      CF_API_KEY: ${{ secrets.CF_API_KEY }}
+      WOWI_API_TOKEN: ${{ secrets.WOWI_API_TOKEN }}
+      WAGO_API_TOKEN: ${{ secrets.WAGO_API_TOKEN }}
+      GITHUB_OAUTH: ${{ secrets.GITHUB_TOKEN }}  # always provided to the workflow
+
+    steps:
+      - name: Clone project
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # gets git history for changelogs
+
+      # Run the tests before anything is published.
+      - name: Install Lua
+        run: sudo apt-get update && sudo apt-get install -y lua5.1
+
+      - name: Run tests
+        run: sh tests/run.sh
+
+      # Pulls the libraries listed in .pkgmeta, then packages and uploads.
+      - name: Package and release
+        uses: BigWigsMods/packager@v2

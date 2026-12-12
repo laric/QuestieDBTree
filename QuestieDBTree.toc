@@ -2,7 +2,7 @@
 ## Title: QuestieDB Tree
 ## Notes: Every quest as a node-based unlock tree, built from QuestieDB. Type /qdt.
 ## Author: Michael Irving
-## Version: 0.1.0
+## Version: @project-version@
 ## Dependencies: QuestieDB
 ## OptionalDeps: TomTom
 ## SavedVariables: QuestieDBTreeDB
