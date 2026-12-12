@@ -15,4 +15,8 @@ libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
 Core.lua
 Data.lua
 State.lua
+Layout.lua
+Map.lua
+UI.lua
+Panel.lua
 Broker.lua
