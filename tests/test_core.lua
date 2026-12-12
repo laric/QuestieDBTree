@@ -9,8 +9,10 @@ end
 
 -- Minimal WoW stubs
 _G.CreateFrame = function()
-    return { RegisterEvent = function() end, UnregisterEvent = function() end, SetScript = function() end }
+    return { RegisterEvent = function() end, UnregisterEvent = function() end,
+             SetScript = function() end, Show = function() end, Hide = function() end }
 end
+_G.debugprofilestop = function() return 0 end
 _G.SlashCmdList = {}
 local printed = {}
 _G.print = function(...) printed[#printed + 1] = table.concat({ ... }, " ") end
