@@ -1,0 +1,31 @@
+local ADDON_NAME, QDT = ...
+
+-- LibDataBroker launcher, shown by Bazooka, Titan Panel and other display addons.
+local LDB = LibStub and LibStub:GetLibrary("LibDataBroker-1.1", true)
+if not LDB then
+    return
+end
+
+local broker = LDB:NewDataObject("QuestieDBTree", {
+    type = "launcher",
+    label = "QuestieDB Tree",
+    text = "Quest Tree",
+    icon = "Interface\\GossipFrame\\AvailableQuestIcon",
+    OnClick = function(_, button)
+        if button == "LeftButton" then
+            QDT:Toggle()
+        end
+    end,
+    OnTooltipShow = function(tooltip)
+        tooltip:AddLine("QuestieDB Tree")
+        local n = QDT:QuestCount()
+        if n then
+            tooltip:AddLine(("%d quests in QuestieDB"):format(n), 1, 1, 1)
+        else
+            tooltip:AddLine("QuestieDB unavailable", 1, 0.3, 0.3)
+        end
+        tooltip:AddLine("|cffffff00Left-click|r to open the tree", 0.8, 0.8, 0.8)
+    end,
+})
+
+QDT.broker = broker
