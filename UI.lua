@@ -723,12 +723,18 @@ function UI:UpdateView(force)
     if QDT.Panel then QDT.Panel:UpdateStatus() end
 end
 
+-- How much of a quest shows when it is not part of the search or traced chain.
+-- Low enough that the match stands out, high enough that the rest stays
+-- readable: at the old 0.16-0.20 the whole canvas looked like fog.
+local DIM_SEARCH = 0.45
+local DIM_TRACE  = 0.40
+
 local function dimFor(id, highlight, searchMatch)
     if searchMatch and next(searchMatch) then
-        return searchMatch[id] and 1 or 0.16
+        return searchMatch[id] and 1 or DIM_SEARCH
     end
     if highlight then
-        return highlight[id] and 1 or 0.20
+        return highlight[id] and 1 or DIM_TRACE
     end
     return 1
 end
