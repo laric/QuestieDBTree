@@ -171,6 +171,7 @@ local function trackerRow(parent)
     row.hl = solid(row, "BACKGROUND", 0.25, 0.45, 0.75, 0.45)
     row.hl:SetAllPoints()
     row.hl:Hide()
+    row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     return row
 end
 
@@ -247,7 +248,11 @@ function Panel:RefreshTracker()
                 GameTooltip:Show()
             end)
             row:SetScript("OnLeave", function(self) self.hl:Hide() GameTooltip:Hide() end)
-            row:SetScript("OnClick", function(self)
+            row:SetScript("OnClick", function(self, button)
+                if button == "RightButton" then
+                    QDT.Menu:Open(self.questId, self.questTitle)
+                    return
+                end
                 if not self.known then return end
                 UI:Select(self.questId)
                 if self.onCanvas then UI:CenterOn(self.questId, 0.7) end
@@ -658,6 +663,7 @@ local function releaseRows(self)
         row:SetScript("OnEnter", nil)
         row:SetScript("OnLeave", nil)
         row:EnableMouse(false)
+        row:RegisterForClicks("LeftButtonUp")
         row.hl:Hide()
         -- The action row carries buttons; they must not reappear when the row
         -- is recycled as plain text.
@@ -696,9 +702,14 @@ function Panel:ShowQuest(questId)
             ("|cff%02x%02x%02x"):format(math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255)),
             node.name, lvl > 0 and ("Lv " .. lvl) or ""), 11, 1, 1, 1, 1)
         row:EnableMouse(true)
+        row:RegisterForClicks("LeftButtonUp", "RightButtonUp")
         row:SetScript("OnEnter", function(self) self.hl:Show() end)
         row:SetScript("OnLeave", function(self) self.hl:Hide() end)
-        row:SetScript("OnClick", function()
+        row:SetScript("OnClick", function(_, button)
+            if button == "RightButton" then
+                QDT.Menu:Open(id, node.name)
+                return
+            end
             UI:Select(id)
             UI:CenterOn(id, 0.55)
         end)
@@ -708,7 +719,7 @@ function Panel:ShowQuest(questId)
         addText("No quest selected", 12, 0.8, 0.82, 0.9, 8)
         addText("Click any node to trace its chain. The rest of the tree dims so you can follow what unlocks what.", 11, 0.55, 0.57, 0.65, 10)
         addText("Drag to pan  ·  scroll to zoom", 11, 0.45, 0.47, 0.55, 4)
-        addText("Right-click to clear the selection", 11, 0.45, 0.47, 0.55)
+        addText("Right-click empty space to clear the selection", 11, 0.45, 0.47, 0.55)
         self.detailContent:SetHeight(math.max(1, y))
         return
     end

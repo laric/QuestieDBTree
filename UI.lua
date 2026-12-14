@@ -141,7 +141,8 @@ local function createNode()
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b:SetScript("OnClick", function(self, button)
         if button == "RightButton" then
-            UI:Select(nil)
+            local node = QDT.Data.nodes[self.questId]
+            QDT.Menu:Open(self.questId, node and node.name)
         else
             UI:Select(self.questId)
         end
@@ -1113,7 +1114,7 @@ function UI:ShowTooltip(button)
     GameTooltip:AddLine(" ")
     GameTooltip:AddLine(("Unlocked by %d  ·  unlocks %d"):format(inCount, outCount), 0.5, 0.7, 1)
     GameTooltip:AddLine("Quest ID " .. node.id, 0.4, 0.4, 0.5)
-    GameTooltip:AddLine("Click to trace this chain", 0.4, 0.6, 0.4)
+    GameTooltip:AddLine("Click to trace this chain, right-click for options", 0.4, 0.6, 0.4)
     GameTooltip:Show()
 end
 

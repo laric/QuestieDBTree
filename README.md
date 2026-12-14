@@ -11,7 +11,9 @@ in Bazooka, Titan Panel or any other LibDataBroker display.
 
 - **Drag** to pan, **scroll** to zoom toward the cursor, scroll all the way out to see
   the whole game. **Fit all** returns to that view.
-- **Click** a quest to trace its chain; **right-click** clears it.
+- **Click** a quest to trace its chain; **right-click** empty space clears it.
+- **Right-click** a quest (in the tree, the quest log panel or the sidebar) to copy its
+  Wowhead link.
 - **Search** by name or quest ID. Enter steps through matches, Escape clears.
 - Quests flow left to right: whatever unlocks a quest is to its left. Chains are
   grouped into a block per zone, with professions in their own **Skilling** section.

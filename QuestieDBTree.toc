@@ -18,5 +18,6 @@ State.lua
 Layout.lua
 Map.lua
 UI.lua
+Menu.lua
 Panel.lua
 Broker.lua

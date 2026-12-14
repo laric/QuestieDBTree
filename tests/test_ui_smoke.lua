@@ -150,7 +150,7 @@ local function try(label, fn, ...)
     return ok
 end
 
-for _, f in ipairs({ "Core", "Data", "State", "Layout", "Map", "UI", "Panel", "Broker" }) do
+for _, f in ipairs({ "Core", "Data", "State", "Layout", "Map", "UI", "Menu", "Panel", "Broker" }) do
     try("load " .. f, load, f .. ".lua")
 end
 ns.RunTask = function(self, fn, onProgress, onDone, onError)
@@ -204,6 +204,32 @@ try("UI:Show again", UI.Show, UI)
 check(ns.db.zoneFilter == 0, "a later open does not re-apply the current zone")
 try("UI:Hide", UI.Hide, UI)
 try("UI:Toggle", UI.Toggle, UI)
+
+-- Right-click menu and the Wowhead link box
+local entries = {}
+_G.MenuUtil = { CreateContextMenu = function(owner, generator)
+    entries = {}
+    generator(owner, {
+        CreateTitle = function(_, text) entries.title = text end,
+        CreateButton = function(_, text, fn) entries[text] = fn end,
+    })
+end }
+try("Menu:Open", ns.Menu.Open, ns.Menu, 2, "A2")
+check(entries.title == "A2", "menu is titled with the quest name")
+try("copy link", entries["Copy Wowhead link"])
+check(ns.Menu.linkBox.__shown, "link box is shown")
+check(ns.Menu.linkBox.edit.__text == "https://www.wowhead.com/forever/quest=2",
+    "link box holds the quest's Wowhead URL")
+
+try("expand tracker", Panel.SetTrackerCollapsed, Panel, false)
+local tracked
+for _, row in ipairs(Panel.trackerRows.active) do
+    if row.questId == 2 then tracked = row end
+end
+UI:Select(nil)
+entries = {}
+try("tracker right-click", tracked.__scripts.OnClick, tracked, "RightButton")
+check(entries.title == "A2" and UI.selected == nil, "right-click opens the menu without selecting")
 
 -- Givers and the map
 local givers = ns.Data:QuestGivers(ns.Data.nodes[1])
