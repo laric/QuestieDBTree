@@ -1,0 +1,9 @@
+package-as: QuestieDBTree
+enable-nolib-creation: no
+externals:
+   libs/LibStub: https://repos.wowace.com/wow/libstub/trunk
+   libs/CallbackHandler-1.0: https://repos.wowace.com/wow/ace3/trunk/CallbackHandler-1.0
+   libs/LibDataBroker-1.1: https://github.com/tekkub/libdatabroker-1-1
+ignore:
+   - tests
+   - .gitignore

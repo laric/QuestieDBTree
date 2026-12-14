@@ -1,0 +1,23 @@
+## Interface: 16001
+## Title: QuestieDB Tree
+## Notes: Every quest as a node-based unlock tree, built from QuestieDB. Type /qdt.
+## Author: Michael Irving
+## Version: @project-version@
+## Dependencies: QuestieDB
+## OptionalDeps: TomTom
+## SavedVariables: QuestieDBTreeDB
+## X-Category: Broker
+
+libs\LibStub\LibStub.lua
+libs\CallbackHandler-1.0\CallbackHandler-1.0.xml
+libs\LibDataBroker-1.1\LibDataBroker-1.1.lua
+
+Core.lua
+Data.lua
+State.lua
+Layout.lua
+Map.lua
+UI.lua
+Menu.lua
+Panel.lua
+Broker.lua
