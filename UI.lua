@@ -426,7 +426,10 @@ function UI:Create()
     -- Covers every way the window can close, including Escape via
     -- UISpecialFrames: a focused but invisible edit box would eat keystrokes.
     f:SetScript("OnHide", function()
-        if QDT.Panel and QDT.Panel.search then QDT.Panel.search:ClearFocus() end
+        if QDT.Panel and QDT.Panel.search then
+            QDT.Panel.search:ClearFocus()
+            QDT.Panel:HideSearchResults()
+        end
     end)
 
     tinsert(UISpecialFrames, "QuestieDBTreeFrame") -- Escape closes the window
@@ -1072,6 +1075,23 @@ function UI:SetSearchMatches(set)
     self:UpdateView(true)
 end
 
+--- Select a quest and centre on it, switching the zone filter first when the
+--- quest is outside the selected zone.
+function UI:JumpTo(questId)
+    local node = QDT.Data.nodes[questId]
+    if not node then return end
+    local zone = QDT.db.zoneFilter
+    if zone ~= 0 and node.zone ~= zone then
+        QDT.db.zoneFilter = node.zone
+        if QDT.Panel then QDT.Panel:UpdateZoneButton() end
+        self.pendingJump = questId
+        self:RebuildLayout(true)
+        return
+    end
+    self:Select(questId)
+    self:CenterOn(questId, 0.55)
+end
+
 function UI:RefreshStatuses()
     self:Invalidate()
     self:UpdateView(true)
@@ -1173,6 +1193,11 @@ function UI:RunPendingFind()
         panel:RunSearch(query) -- explicit: SetText does not fire OnTextChanged everywhere
         if panel.matches and #panel.matches > 0 then
             panel:StepMatch(1)
+            panel:FocusSearch()
+            return
+        end
+        -- Matches in other zones only: leave the list open to pick from.
+        if panel.allMatches and #panel.allMatches > 0 then
             panel:FocusSearch()
             return
         end
@@ -1282,6 +1307,13 @@ function UI:OnLayoutReady()
         QDT.Panel:RefreshZones()
         QDT.Panel:RefreshTracker()
         QDT.Panel:UpdateStatus()
+        QDT.Panel:RefreshSearch()
+    end
+
+    if self.pendingJump then
+        local id = self.pendingJump
+        self.pendingJump = nil
+        self:JumpTo(id)
     end
 
     if self.reselect then

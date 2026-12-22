@@ -38,7 +38,7 @@ Layout.width, Layout.height = 0, 0
 -- Filtering
 --------------------------------------------------------------------------------
 
-local function passesFilter(node)
+local function passesFilter(node, anyZone)
     local db = QDT.db
     local p = QDT.player
 
@@ -47,12 +47,17 @@ local function passesFilter(node)
     if db.hideCompleted and p.completed[node.id] then return false end
     if db.hideDaily and node.daily then return false end
     if (not db.showBreadcrumbs) and node.isBreadcrumb then return false end
-    if db.zoneFilter ~= 0 and node.zone ~= db.zoneFilter then return false end
+    if not anyZone and db.zoneFilter ~= 0 and node.zone ~= db.zoneFilter then return false end
 
     local lvl = node.level > 0 and node.level or node.reqLevel
     if lvl > 0 and (lvl < db.minLevel or lvl > db.maxLevel) then return false end
 
     return true
+end
+
+--- Would this quest be on the canvas? `anyZone` ignores the zone filter.
+function Layout:Passes(node, anyZone)
+    return passesFilter(node, anyZone)
 end
 
 function Layout:Signature()

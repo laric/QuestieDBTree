@@ -205,6 +205,31 @@ try("RefreshLegend", Panel.RefreshLegend, Panel)
 try("OpenColorPicker", Panel.OpenColorPicker, Panel, ns.STATUS.AVAILABLE)
 try("CenterOn", UI.CenterOn, UI, 3, 0.7)
 try("OpenAndFind", UI.OpenAndFind, UI, "Alch")
+-- Search lists the selected zone and all zones separately
+ns.db.zoneFilter = 12
+try("zone filter", UI.RebuildLayout, UI)
+try("search two scopes", Panel.RunSearch, Panel, "al")
+check(#Panel.matches == 0 and #Panel.allMatches == 2,
+    "other zones' quests are only in the all-zones list")
+check(Panel.results.__shown, "the result list opens")
+try("search in zone", Panel.RunSearch, Panel, "a2")
+check(#Panel.matches == 1 and #Panel.allMatches == 1, "a zone quest is in both lists")
+check(Panel.zoneResults.rows[1].questId == 2 and Panel.allResults.rows[1].questId == 2,
+    "both columns list it")
+Panel.search:SetText("alch1")
+try("search elsewhere", Panel.RunSearch, Panel, "alch1")
+local row = Panel.allResults.rows[1]
+try("pick a result from another zone", row.__scripts.OnClick, row, "LeftButton")
+check(ns.db.zoneFilter == -181 and UI.selected == 30, "picking it switches zone and selects it")
+check(not Panel.results.__shown, "picking closes the list")
+check(#Panel.matches == 1, "the search follows the new zone")
+ns.db.zoneFilter = 12
+try("zone filter", UI.RebuildLayout, UI)
+try("search elsewhere", Panel.RunSearch, Panel, "alch")
+try("Enter with no zone match", Panel.StepMatch, Panel, 1)
+check(ns.db.zoneFilter == -181, "Enter goes to the best match in another zone")
+try("clear search", Panel.RunSearch, Panel, "")
+check(not Panel.results.__shown, "clearing the search closes the list")
 -- The choice sticks: later opens leave the player's filter alone
 ns.db.zoneFilter = 0
 try("UI:Hide", UI.Hide, UI)
