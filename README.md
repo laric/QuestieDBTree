@@ -60,7 +60,8 @@ not visual problems.
 
 - Only Forever is supported. QuestieDB's quest data is read through its public
   `GetLibQuestieDB` contract, version 7 (QuestieDB 1.1.16 or newer). When an addon
-  publishes corrections to QuestieDB, the tree rebuilds itself.
+  publishes corrections to QuestieDB, the tree rebuilds itself. With an older QuestieDB the
+  addon says so in chat at login and stays off.
 - Race masks above 32 bits (the Skyborne races) are handled without the client's
   32-bit `bit` library.
 - The first open builds the graph and layout across several frames behind a progress

@@ -262,6 +262,14 @@ function QDT:OnCorrectionsChanged(changed)
     end
 end
 
+--- Can we run against the installed QuestieDB? Says why in chat when not.
+function QDT:CheckContract()
+    if self:GetLib() then return true end
+    self:Print(("|cffff5555disabled:|r QuestieDB contract %d or newer is needed "
+        .. "(QuestieDB 1.1.16 or newer). Please update QuestieDB."):format(self.CONTRACT))
+    return false
+end
+
 function QDT:QuestCount()
     local lib, err = self:GetLib()
     if not lib then
@@ -305,6 +313,7 @@ function QDT:DebugStatus()
 end
 
 function QDT:Toggle()
+    if not self:CheckContract() then return end
     if not self.UI then
         self:Print("The tree window is not loaded.")
         return
@@ -327,6 +336,7 @@ SlashCmdList["QUESTIEDBTREE"] = function(msg)
     -- Keep the original case: it is shown back and put in the search box.
     local raw = (msg or ""):match("^%s*(.-)%s*$")
     msg = raw:lower()
+    if not QDT:CheckContract() then return end
     if msg == "help" then
         QDT:Print("/qdt              - open or close the tree")
         QDT:Print("/qdt <name or id> - open it and jump to that quest")
