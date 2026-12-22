@@ -1197,6 +1197,23 @@ function UI:RebuildLayout(refit)
     self:Ensure()
 end
 
+--- QuestieDB republished some of its data: drop what was derived from it.
+--- A closed window rebuilds on its next open.
+function UI:ReloadData(changed)
+    local Data = QDT.Data
+    if not Data.ready then return end
+
+    if changed.Quest then
+        self.reselect = self.selected
+        Data:Invalidate()
+        if self.frame and self.frame:IsShown() then self:Ensure() end
+    else
+        -- Only quest givers are read from the other entity types.
+        for _, node in pairs(Data.nodes) do node.givers = nil end
+        if self.selected and QDT.Panel then QDT.Panel:ShowQuest(self.selected) end
+    end
+end
+
 --- Walk the pipeline: Questie ready -> graph built -> layout built -> draw.
 function UI:Ensure()
     if QDT.Data.building or QDT.Layout.building then return end
@@ -1265,6 +1282,12 @@ function UI:OnLayoutReady()
         QDT.Panel:RefreshZones()
         QDT.Panel:RefreshTracker()
         QDT.Panel:UpdateStatus()
+    end
+
+    if self.reselect then
+        local id = self.reselect
+        self.reselect = nil
+        self:Select(id)
     end
 
     if self.pendingFind then self:RunPendingFind() end

@@ -28,7 +28,7 @@ load("Core.lua", ns)
 local n, err = ns:QuestCount()
 check(n == nil and err == "QuestieDB is not loaded.", "missing QuestieDB reports a reason")
 
--- 2. QuestieDB present: counts quests, requests contract 6 with our addon name
+-- 2. QuestieDB present: counts quests, requests contract 7 with our addon name
 local askedContract, askedName
 _G.GetLibQuestieDB = function(contract, name)
     askedContract, askedName = contract, name
@@ -37,7 +37,7 @@ end
 local ns2 = {}
 load("Core.lua", ns2)
 check(ns2:QuestCount() == 3, "counts quests from QuestieDB")
-check(askedContract == 6 and askedName == "QuestieDBTree", "requests contract 6 as QuestieDBTree")
+check(askedContract == 7 and askedName == "QuestieDBTree", "requests contract 7 as QuestieDBTree")
 
 -- 2b. Defaults match the chosen filter set, and old saves are migrated once
 local ns3 = {}

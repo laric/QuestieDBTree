@@ -3,7 +3,7 @@ local ADDON_NAME, QDT = ...
 -- Shared namespace. Other files receive the same table via `...`.
 _G.QuestieDBTree = QDT
 QDT.name = ADDON_NAME
-QDT.CONTRACT = 6 -- QuestieDB contract version we are written against
+QDT.CONTRACT = 7 -- QuestieDB contract version we are written against
 
 -- Edge kinds. Lower number wins when two kinds describe the same pair.
 QDT.EDGE = {
@@ -228,7 +228,38 @@ function QDT:GetLib()
         return nil, err or "QuestieDB refused the contract request."
     end
     self.lib = lib
+    -- Other addons can publish corrections after we have read the database.
+    if lib.RegisterCorrectionsChangedCallback then
+        lib.RegisterCorrectionsChangedCallback(ADDON_NAME, function(changed)
+            self:OnCorrectionsChanged(changed)
+        end)
+    end
     return lib
+end
+
+local RELOAD_DELAY = 0.5 -- corrections tend to arrive in bursts
+local pending, reloadQueued = {}, false
+
+local function reload()
+    local Data, Layout = QDT.Data, QDT.Layout
+    -- Wiping the graph under a running build would corrupt it; wait it out.
+    if Data.building or (Layout and Layout.building) then
+        C_Timer.After(RELOAD_DELAY, reload)
+        return
+    end
+    local changed = pending
+    pending, reloadQueued = {}, false
+    if QDT.UI then QDT.UI:ReloadData(changed) end
+end
+
+--- QuestieDB calls this from inside the publisher's write, so only note what
+--- changed and do the work later.
+function QDT:OnCorrectionsChanged(changed)
+    for datatype in pairs(changed) do pending[datatype] = true end
+    if not reloadQueued then
+        reloadQueued = true
+        C_Timer.After(RELOAD_DELAY, reload)
+    end
 end
 
 function QDT:QuestCount()
