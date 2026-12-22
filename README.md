@@ -14,7 +14,9 @@ in Bazooka, Titan Panel or any other LibDataBroker display.
 - **Click** a quest to trace its chain; **right-click** empty space clears it.
 - **Right-click** a quest (in the tree, the quest log panel or the sidebar) to copy its
   Wowhead link.
-- **Search** by name or quest ID. Enter steps through matches, Escape clears.
+- **Search** by name or quest ID. Results are listed twice: for the selected zone and
+  for all zones. Click one to jump to it, switching zone if needed. Enter steps through
+  the selected zone's matches, Escape clears.
 - Quests flow left to right: whatever unlocks a quest is to its left. Chains are
   grouped into a block per zone, with professions in their own **Skilling** section.
 - The sidebar shows what a quest unlocks and what it locks out, plus where to pick it
@@ -57,7 +59,9 @@ not visual problems.
 ## Notes
 
 - Only Forever is supported. QuestieDB's quest data is read through its public
-  `GetLibQuestieDB` contract.
+  `GetLibQuestieDB` contract, version 7 (QuestieDB 1.1.16 or newer). When an addon
+  publishes corrections to QuestieDB, the tree rebuilds itself. With an older QuestieDB the
+  addon says so in chat at login and stays off.
 - Race masks above 32 bits (the Skyborne races) are handled without the client's
   32-bit `bit` library.
 - The first open builds the graph and layout across several frames behind a progress

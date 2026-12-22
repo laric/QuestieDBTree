@@ -296,6 +296,12 @@ local dirty, waited = false, 0
 
 events:SetScript("OnEvent", function(_, event)
     if event == "PLAYER_LOGIN" then
+        if not QDT:CheckContract() then
+            -- Without the database there is nothing to keep up to date.
+            events:UnregisterAllEvents()
+            events:SetScript("OnUpdate", nil)
+            return
+        end
         refreshAll()
     else
         dirty = true

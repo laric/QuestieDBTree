@@ -297,6 +297,10 @@ function Panel:BuildToolbar()
     end
     search:SetScript("OnTextChanged", searchChanged)
     clearOnRightClick(search, searchChanged)
+    -- Clicking back into the box brings a dismissed result list back.
+    search:HookScript("OnMouseDown", function(self, button)
+        if button == "LeftButton" then Panel:RunSearch(self:GetText()) end
+    end)
     search:SetScript("OnEnterPressed", function() Panel:StepMatch(1) end)
     search:SetScript("OnEscapePressed", function(self)
         self:SetText("")
@@ -344,42 +348,219 @@ function Panel:RunSearch(text)
     text = (text or ""):gsub("^%s+", ""):gsub("%s+$", "")
 
     if #text < 2 then
-        self.matches = nil
+        self.matches, self.allMatches = nil, nil
         self.matchIndex = 0
         self.searchCounter:SetText("")
+        self:HideSearchResults()
         UI:SetSearchMatches(nil)
         return
     end
 
-    local results = QDT.Data:Search(text, 400)
-    local visible = QDT.Layout.visible
-    local set, list = {}, {}
+    -- No limit here: cutting the list before filtering could drop every match
+    -- in the selected zone.
+    local results = QDT.Data:Search(text, math.huge)
+    local zone = QDT.db.zoneFilter
+    local set, list, all = {}, {}, {}
     for i = 1, #results do
         local id = results[i]
-        if visible[id] then
-            set[id] = true
-            list[#list + 1] = id
+        local node = QDT.Data.nodes[id]
+        if QDT.Layout:Passes(node, true) then
+            all[#all + 1] = id
+            if zone == 0 or node.zone == zone then
+                set[id] = true
+                list[#list + 1] = id
+            end
         end
     end
 
-    self.matches = list
+    self.matches, self.allMatches = list, all
     self.matchIndex = 0
     -- Matches light up in place; Enter (or the arrows) walks through them, so
     -- the view does not jump around while you are still typing.
-    self.searchCounter:SetText(#list > 0
-        and ("%d found - press Enter"):format(#list)
-        or "|cffff8866no match|r")
+    if #all == 0 then
+        self.searchCounter:SetText("|cffff8866no match|r")
+    elseif zone == 0 then
+        self.searchCounter:SetText(("%d found - press Enter"):format(#all))
+    else
+        self.searchCounter:SetText(("%d in zone, %d in all zones"):format(#list, #all))
+    end
     UI:SetSearchMatches(#list > 0 and set or nil)
+    self:ShowSearchResults()
+end
+
+--- Re-run the search after the tree has changed under it, without opening a
+--- result list the player had dismissed.
+function Panel:RefreshSearch()
+    if not self.search or not self.matches then return end
+    local open = self.results and self.results:IsShown()
+    self:RunSearch(self.search:GetText())
+    if not open then self:HideSearchResults() end
 end
 
 function Panel:StepMatch(dir)
     local list = self.matches
-    if not list or #list == 0 then return end
+    if not list then return end
+    if #list == 0 then
+        -- Nothing in the selected zone: go to the best match elsewhere.
+        local first = self.allMatches and self.allMatches[1]
+        if first then
+            self:HideSearchResults()
+            UI:JumpTo(first)
+        end
+        return
+    end
+    self:HideSearchResults()
     self.matchIndex = ((self.matchIndex or 0) + dir - 1) % #list + 1
     local id = list[self.matchIndex]
     self.searchCounter:SetText(("%d / %d"):format(self.matchIndex, #list))
     UI:CenterOn(id, 0.55)
     UI:Select(id)
+end
+
+--------------------------------------------------------------------------------
+-- Search results: the selected zone and all zones, side by side
+--------------------------------------------------------------------------------
+
+local COLUMN_W = 280
+local RESULT_H = 18
+local MAX_RESULTS = 100 -- rows built per column
+
+local function resultRow(column)
+    local b = CreateFrame("Button", nil, column.content)
+    b:SetSize(COLUMN_W - 16, RESULT_H)
+    b.text = b:CreateFontString(nil, "OVERLAY")
+    b.text:SetFont(fontOf(11))
+    b.text:SetPoint("LEFT", 4, 0)
+    b.text:SetWidth(COLUMN_W - 24)
+    b.text:SetJustifyH("LEFT")
+    if b.text.SetWordWrap then b.text:SetWordWrap(false) end
+    b.hl = solid(b, "BACKGROUND", 0.25, 0.45, 0.75, 0.5)
+    b.hl:SetAllPoints()
+    b.hl:Hide()
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
+    b:SetScript("OnEnter", function(self) self.hl:Show() end)
+    b:SetScript("OnLeave", function(self) self.hl:Hide() end)
+    b:SetScript("OnClick", function(self, button)
+        if not self.questId then return end
+        if button == "RightButton" then
+            QDT.Menu:Open(self.questId, QDT.Data.nodes[self.questId].name)
+            return
+        end
+        Panel:HideSearchResults()
+        Panel.search:ClearFocus()
+        UI:JumpTo(self.questId)
+    end)
+    return b
+end
+
+local function resultColumn(parent, x)
+    local column = { rows = {} }
+    column.title = label(parent, "", 11, 0.45, 0.65, 0.95)
+    column.title:SetPoint("TOPLEFT", x + 12, -10)
+
+    local scroll = CreateFrame("ScrollFrame", nil, parent)
+    scroll:SetPoint("TOPLEFT", x + 8, -28)
+    scroll:SetPoint("BOTTOMLEFT", x + 8, 8)
+    scroll:SetWidth(COLUMN_W - 16)
+    local content = CreateFrame("Frame", nil, scroll)
+    content:SetSize(COLUMN_W - 16, 10)
+    scroll:SetScrollChild(content)
+    scroll:EnableMouseWheel(true)
+    scroll:SetScript("OnMouseWheel", function(self, delta)
+        local maxScroll = math.max(0, content:GetHeight() - self:GetHeight())
+        self:SetVerticalScroll(math.max(0, math.min(maxScroll, self:GetVerticalScroll() - delta * 40)))
+    end)
+    column.scroll, column.content = scroll, content
+    return column
+end
+
+--- `withZone` appends each quest's zone, for the list that spans all of them.
+local function fillColumn(column, title, ids, withZone)
+    column.title:SetText(("%s |cff6b7280(%d)|r"):format(title, #ids))
+    column.title:Show()
+    column.scroll:Show()
+
+    local used = 0
+    local function place(questId, text)
+        used = used + 1
+        local row = column.rows[used]
+        if not row then
+            row = resultRow(column)
+            column.rows[used] = row
+        end
+        row.questId = questId
+        row.text:SetText(text)
+        row:ClearAllPoints()
+        row:SetPoint("TOPLEFT", 0, -(used - 1) * RESULT_H)
+        row:Show()
+    end
+
+    for i = 1, math.min(#ids, MAX_RESULTS) do
+        local node = QDT.Data.nodes[ids[i]]
+        local lvl = node.level > 0 and node.level or node.reqLevel
+        local c = QDT.STATUS_COLOR[QDT:GetStatus(node)]
+        local text = ("|cff%02x%02x%02x%s|r"):format(
+            math.floor(c[1] * 255), math.floor(c[2] * 255), math.floor(c[3] * 255), node.name)
+        if lvl > 0 then text = text .. " |cff6b7280" .. lvl .. "|r" end
+        if withZone then text = text .. " |cff7c8494- " .. QDT.Data:ZoneName(node.zone) .. "|r" end
+        place(ids[i], text)
+    end
+    if #ids == 0 then
+        place(nil, "|cff6b7280no match|r")
+    elseif #ids > MAX_RESULTS then
+        place(nil, ("|cff6b7280and %d more - type more to narrow it down|r"):format(#ids - MAX_RESULTS))
+    end
+
+    for i = used + 1, #column.rows do column.rows[i]:Hide() end
+    column.shown = used
+    column.content:SetHeight(math.max(1, used * RESULT_H))
+    column.scroll:SetVerticalScroll(0)
+end
+
+function Panel:BuildSearchResults()
+    local p = panel(UI.frame, 0.07, 0.08, 0.11, 0.99, 0.32, 0.35, 0.44, 1)
+    p:SetPoint("TOPLEFT", self.search, "BOTTOMLEFT", -6, -4)
+    p:SetFrameStrata("DIALOG")
+    p:SetFrameLevel(UI.frame:GetFrameLevel() + 50)
+    p:EnableMouse(true)
+    p:Hide()
+    self.results = p
+    self.zoneResults = resultColumn(p, 0)
+    self.allResults = resultColumn(p, COLUMN_W)
+end
+
+function Panel:ShowSearchResults()
+    if not self.results then self:BuildSearchResults() end
+    local zone = QDT.db.zoneFilter
+    local zoneColumn, allColumn = self.zoneResults, self.allResults
+
+    local rows
+    if zone == 0 then
+        -- The selected zone is all zones: one list says it all.
+        zoneColumn.title:Hide()
+        zoneColumn.scroll:Hide()
+        fillColumn(allColumn, "All zones", self.allMatches, true)
+        rows = allColumn.shown
+    else
+        fillColumn(zoneColumn, QDT.Truncate(QDT.Data:ZoneName(zone), 30), self.matches, false)
+        fillColumn(allColumn, "All zones", self.allMatches, true)
+        rows = math.max(zoneColumn.shown, allColumn.shown)
+    end
+
+    -- With a single column, move it to the left edge.
+    local x = zone == 0 and 0 or COLUMN_W
+    allColumn.title:ClearAllPoints()
+    allColumn.title:SetPoint("TOPLEFT", x + 12, -10)
+    allColumn.scroll:ClearAllPoints()
+    allColumn.scroll:SetPoint("TOPLEFT", x + 8, -28)
+    allColumn.scroll:SetPoint("BOTTOMLEFT", x + 8, 8)
+
+    self.results:SetSize(x + COLUMN_W, 36 + math.min(rows, 16) * RESULT_H)
+    self.results:Show()
+end
+
+function Panel:HideSearchResults()
+    if self.results then self.results:Hide() end
 end
 
 --------------------------------------------------------------------------------
@@ -509,6 +690,7 @@ end
 --------------------------------------------------------------------------------
 
 function Panel:ToggleZonePicker()
+    self:HideSearchResults()
     if self.zonePicker and self.zonePicker:IsShown() then
         self.zonePicker:Hide()
         return

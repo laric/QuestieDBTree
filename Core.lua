@@ -3,7 +3,7 @@ local ADDON_NAME, QDT = ...
 -- Shared namespace. Other files receive the same table via `...`.
 _G.QuestieDBTree = QDT
 QDT.name = ADDON_NAME
-QDT.CONTRACT = 6 -- QuestieDB contract version we are written against
+QDT.CONTRACT = 7 -- QuestieDB contract version we are written against
 
 -- Edge kinds. Lower number wins when two kinds describe the same pair.
 QDT.EDGE = {
@@ -228,7 +228,46 @@ function QDT:GetLib()
         return nil, err or "QuestieDB refused the contract request."
     end
     self.lib = lib
+    -- Other addons can publish corrections after we have read the database.
+    if lib.RegisterCorrectionsChangedCallback then
+        lib.RegisterCorrectionsChangedCallback(ADDON_NAME, function(changed)
+            self:OnCorrectionsChanged(changed)
+        end)
+    end
     return lib
+end
+
+local RELOAD_DELAY = 0.5 -- corrections tend to arrive in bursts
+local pending, reloadQueued = {}, false
+
+local function reload()
+    local Data, Layout = QDT.Data, QDT.Layout
+    -- Wiping the graph under a running build would corrupt it; wait it out.
+    if Data.building or (Layout and Layout.building) then
+        C_Timer.After(RELOAD_DELAY, reload)
+        return
+    end
+    local changed = pending
+    pending, reloadQueued = {}, false
+    if QDT.UI then QDT.UI:ReloadData(changed) end
+end
+
+--- QuestieDB calls this from inside the publisher's write, so only note what
+--- changed and do the work later.
+function QDT:OnCorrectionsChanged(changed)
+    for datatype in pairs(changed) do pending[datatype] = true end
+    if not reloadQueued then
+        reloadQueued = true
+        C_Timer.After(RELOAD_DELAY, reload)
+    end
+end
+
+--- Can we run against the installed QuestieDB? Says why in chat when not.
+function QDT:CheckContract()
+    if self:GetLib() then return true end
+    self:Print(("|cffff5555disabled:|r QuestieDB contract %d or newer is needed "
+        .. "(QuestieDB 1.1.16 or newer). Please update QuestieDB."):format(self.CONTRACT))
+    return false
 end
 
 function QDT:QuestCount()
@@ -274,6 +313,7 @@ function QDT:DebugStatus()
 end
 
 function QDT:Toggle()
+    if not self:CheckContract() then return end
     if not self.UI then
         self:Print("The tree window is not loaded.")
         return
@@ -296,6 +336,7 @@ SlashCmdList["QUESTIEDBTREE"] = function(msg)
     -- Keep the original case: it is shown back and put in the search box.
     local raw = (msg or ""):match("^%s*(.-)%s*$")
     msg = raw:lower()
+    if not QDT:CheckContract() then return end
     if msg == "help" then
         QDT:Print("/qdt              - open or close the tree")
         QDT:Print("/qdt <name or id> - open it and jump to that quest")

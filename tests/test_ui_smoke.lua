@@ -74,7 +74,14 @@ _G.wipe = function(t) for k in pairs(t) do t[k] = nil end return t end
 _G.debugprofilestop = function() return 0 end
 _G.GetCursorPosition = function() return 200, 150 end
 _G.GetTime = function() return 0 end
-_G.C_Timer = { After = function(_, fn) end }
+local timers = {}
+_G.C_Timer = { After = function(_, fn) timers[#timers + 1] = fn end }
+local function runTimers()
+    local due = timers
+    timers = {}
+    for _, fn in ipairs(due) do fn() end
+end
+local publish -- the addon's corrections listener
 _G.C_Map = { GetAreaInfo = function(id) return "Area " .. id end }
 _G.GetRealZoneText = function() return "Area 12" end
 _G.ShowUIPanel = function(f) f.__shown = true end
@@ -118,6 +125,7 @@ local idList = {}
 for id in pairs(Q) do idList[#idList + 1] = id end
 _G.GetLibQuestieDB = function()
     return {
+        RegisterCorrectionsChangedCallback = function(_, fn) publish = fn end,
         Enum = { sortKeys = { ALCHEMY = -181 }, raceMaskById = { [1] = 1 }, classKeys = { WARRIOR = 1 } },
         Support = { Get = function() return { private = { areaIdToUiMapId = { [12] = 37 } } } end },
         Quest = {
@@ -197,6 +205,31 @@ try("RefreshLegend", Panel.RefreshLegend, Panel)
 try("OpenColorPicker", Panel.OpenColorPicker, Panel, ns.STATUS.AVAILABLE)
 try("CenterOn", UI.CenterOn, UI, 3, 0.7)
 try("OpenAndFind", UI.OpenAndFind, UI, "Alch")
+-- Search lists the selected zone and all zones separately
+ns.db.zoneFilter = 12
+try("zone filter", UI.RebuildLayout, UI)
+try("search two scopes", Panel.RunSearch, Panel, "al")
+check(#Panel.matches == 0 and #Panel.allMatches == 2,
+    "other zones' quests are only in the all-zones list")
+check(Panel.results.__shown, "the result list opens")
+try("search in zone", Panel.RunSearch, Panel, "a2")
+check(#Panel.matches == 1 and #Panel.allMatches == 1, "a zone quest is in both lists")
+check(Panel.zoneResults.rows[1].questId == 2 and Panel.allResults.rows[1].questId == 2,
+    "both columns list it")
+Panel.search:SetText("alch1")
+try("search elsewhere", Panel.RunSearch, Panel, "alch1")
+local row = Panel.allResults.rows[1]
+try("pick a result from another zone", row.__scripts.OnClick, row, "LeftButton")
+check(ns.db.zoneFilter == -181 and UI.selected == 30, "picking it switches zone and selects it")
+check(not Panel.results.__shown, "picking closes the list")
+check(#Panel.matches == 1, "the search follows the new zone")
+ns.db.zoneFilter = 12
+try("zone filter", UI.RebuildLayout, UI)
+try("search elsewhere", Panel.RunSearch, Panel, "alch")
+try("Enter with no zone match", Panel.StepMatch, Panel, 1)
+check(ns.db.zoneFilter == -181, "Enter goes to the best match in another zone")
+try("clear search", Panel.RunSearch, Panel, "")
+check(not Panel.results.__shown, "clearing the search closes the list")
 -- The choice sticks: later opens leave the player's filter alone
 ns.db.zoneFilter = 0
 try("UI:Hide", UI.Hide, UI)
@@ -246,6 +279,27 @@ try("slash status", SlashCmdList["QUESTIEDBTREE"], "status")
 try("slash rebuild", SlashCmdList["QUESTIEDBTREE"], "rebuild")
 try("broker click", ns.broker.OnClick, ns.broker, "LeftButton")
 try("broker tooltip", ns.broker.OnTooltipShow, newObject("GameTooltip"))
+
+-- Corrections published by QuestieDB or another addon
+ns.db.zoneFilter = 0
+try("show for corrections", UI.Show, UI)
+try("rebuild all zones", UI.RebuildLayout, UI)
+UI:Select(2)
+check(publish ~= nil, "subscribed to correction changes")
+Q[2].name = "A2 corrected"
+timers = {}
+try("publish quest change", publish, { Quest = true })
+try("publish again", publish, { Npc = true })
+check(ns.Data.nodes[2].name == "A2", "nothing is re-read inside the callback")
+check(#timers == 1, "a burst of publications queues one reload")
+try("run reload", runTimers)
+check(ns.Data.nodes[2].name == "A2 corrected", "graph rebuilt with the corrected quest")
+check(UI.selected == 2, "the selection survives the rebuild")
+local node = ns.Data.nodes[1]
+ns.Data:QuestGivers(node)
+try("publish npc change", publish, { Npc = true })
+try("run reload", runTimers)
+check(ns.Data.nodes[1] == node, "an NPC change keeps the graph")
 
 if failures > 0 then io.stdout:write(failures .. " check(s) failed\n"); os.exit(1) end
 io.stdout:write("all ui smoke tests passed\n")
